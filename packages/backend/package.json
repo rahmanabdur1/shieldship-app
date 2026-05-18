@@ -1,0 +1,58 @@
+{
+  "name": "@shieldship/backend",
+  "version": "1.0.0",
+  "description": "ShieldShip - Shipping Protection SaaS Backend",
+  "main": "dist/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --loader ts-node/esm src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "db:seed": "node --loader ts-node/esm prisma/seed.ts",
+    "test": "vitest",
+    "lint": "eslint src --ext .ts",
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": [
+    "shopify",
+    "saas",
+    "shipping",
+    "protection"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@fastify/cors": "^8.4.2",
+    "@fastify/helmet": "^11.1.1",
+    "@fastify/jwt": "^7.1.0",
+    "@fastify/rate-limit": "^8.0.1",
+    "@prisma/client": "^5.7.1",
+    "@shopify/admin-api-client": "^0.3.0",
+    "@shopify/shopify-app-express": "^2.11.1",
+    "bullmq": "^5.4.6",
+    "dotenv": "^16.3.1",
+    "fastify": "^4.25.2",
+    "ioredis": "^5.3.2",
+    "joi": "^17.11.0",
+    "jsonwebtoken": "^9.1.2",
+    "nanoid": "^4.0.2",
+    "node-shopify": "^1.7.0",
+    "pino": "^8.17.2",
+    "pino-pretty": "^10.3.1",
+    "stripe": "^14.13.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.6",
+    "@typescript-eslint/eslint-plugin": "^6.17.0",
+    "@typescript-eslint/parser": "^6.17.0",
+    "eslint": "^8.56.0",
+    "prisma": "^5.7.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3",
+    "vitest": "^1.1.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "shieldship",
+  "version": "1.0.0",
+  "description": "ShieldShip - Shipping Protection SaaS Platform",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"cd packages/backend && npm run dev\" \"cd packages/frontend && npm run dev\"",
+    "build": "npm --workspaces run build",
+    "start": "npm --workspaces run start",
+    "db:push": "cd packages/backend && npm run db:push",
+    "db:migrate": "cd packages/backend && npm run db:migrate",
+    "db:seed": "cd packages/backend && npm run db:seed",
+    "lint": "npm --workspaces run lint",
+    "type-check": "npm --workspaces run type-check",
+    "format": "prettier --write \"packages/**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "prettier": "3.2.5",
+    "eslint": "8.56.0"
+  }
+}

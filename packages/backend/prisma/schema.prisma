@@ -1,0 +1,270 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ============ AUTH & MERCHANTS ============
+model Merchant {
+  id                    String   @id @default(cuid())
+  shopifyShopId         String   @unique
+  shopifyAccessToken    String   @db.Text
+  shopName              String
+  shopUrl               String   @unique
+  email                 String
+  plan                  String   @default("starter") // starter, pro, enterprise
+  isActive              Boolean  @default(true)
+  protectionFeeBasis    String   @default("percentage") // "fixed" or "percentage"
+  protectionFeeAmount   Float    @default(1.99)
+  platformCommission    Float    @default(0.25) // 25% commission
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  orders                ShippingProtectionOrder[]
+  claims                ProtectionClaim[]
+  webhooks              WebhookEvent[]
+  settings              MerchantSettings?
+  billingAccount        BillingAccount?
+  fraudAlerts           FraudAlert[]
+
+  @@index([shopifyShopId])
+  @@index([email])
+}
+
+model MerchantSettings {
+  id                    String   @id @default(cuid())
+  merchantId            String   @unique
+  notifyOnClaim         Boolean  @default(true)
+  notifyOnApproval      Boolean  @default(true)
+  autoApproveThreshold  Int      @default(500) // Auto-approve claims under $5.00
+  claimExpirationDays   Int      @default(30)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+}
+
+// ============ ORDERS & PROTECTION ============
+model ShippingProtectionOrder {
+  id                    String   @id @default(cuid())
+  merchantId            String
+  shopifyOrderId        String
+  shopifyOrderNumber    Int
+  customerEmail         String
+  customerName          String
+  orderTotal            Float
+  protectionFee         Float
+  protectionOpted       Boolean  @default(false)
+  coverage              String   @default("all-risks") // Coverage type
+  trackingNumber        String?
+  carrier               String?
+  estimatedDelivery     DateTime?
+  status                String   @default("active") // active, claimed, refunded, expired
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  expiresAt             DateTime
+
+  // Relations
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  claim                 ProtectionClaim?
+
+  @@index([merchantId])
+  @@index([shopifyOrderId])
+  @@index([customerEmail])
+  @@unique([merchantId, shopifyOrderId])
+}
+
+// ============ CLAIMS ============
+model ProtectionClaim {
+  id                    String   @id @default(cuid())
+  merchantId            String
+  orderProtectionId     String   @unique
+  claimNumber           String   @unique
+  status                String   @default("submitted") // submitted, review, approved, rejected, paid
+  issueType             String   // "lost", "stolen", "damaged"
+  claimAmount           Float
+  description           String   @db.Text
+  evidence              ClaimEvidence[]
+  submittedAt           DateTime @default(now())
+  reviewedAt            DateTime?
+  reviewedBy            String?
+  approvedAt            DateTime?
+  payoutAt              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  order                 ShippingProtectionOrder @relation(fields: [orderProtectionId], references: [id], onDelete: Cascade)
+  notes                 ClaimNote[]
+  fraudSignals          FraudSignal[]
+
+  @@index([merchantId])
+  @@index([status])
+  @@index([submittedAt])
+}
+
+model ClaimEvidence {
+  id                    String   @id @default(cuid())
+  claimId               String
+  fileUrl               String
+  fileType              String   // "image", "document", "video"
+  fileName              String
+  uploadedAt            DateTime @default(now())
+
+  claim                 ProtectionClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+model ClaimNote {
+  id                    String   @id @default(cuid())
+  claimId               String
+  note                  String   @db.Text
+  author                String   // admin email or "system"
+  createdAt             DateTime @default(now())
+
+  claim                 ProtectionClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+// ============ FRAUD DETECTION ============
+model FraudAlert {
+  id                    String   @id @default(cuid())
+  merchantId            String
+  alertType             String   // "repeated_claims", "high_frequency", "suspicious_pattern"
+  severity              String   @default("medium") // low, medium, high
+  description           String   @db.Text
+  data                  String   @db.Json
+  isResolved            Boolean  @default(false)
+  resolvedAt            DateTime?
+  createdAt             DateTime @default(now())
+
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([severity])
+}
+
+model FraudSignal {
+  id                    String   @id @default(cuid())
+  claimId               String
+  signalType            String   // "duplicate_email", "high_claim_value", "rapid_claims"
+  score                 Int      @default(0)
+  createdAt             DateTime @default(now())
+
+  claim                 ProtectionClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+// ============ BILLING ============
+model BillingAccount {
+  id                    String   @id @default(cuid())
+  merchantId            String   @unique
+  stripeCustomerId      String   @unique
+  subscriptionId        String?
+  subscriptionStatus    String   @default("active") // active, past_due, canceled
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  nextBillingDate       DateTime?
+  monthlyRevenueCut     Float    @default(0) // Platform commission collected
+  monthlyMerchantEarned Float   @default(0) // Merchant earnings
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  invoices              Invoice[]
+  payouts               Payout[]
+
+  @@index([merchantId])
+  @@index([stripeCustomerId])
+}
+
+model Invoice {
+  id                    String   @id @default(cuid())
+  billingAccountId      String
+  stripeInvoiceId       String   @unique
+  amount                Float
+  status                String   @default("draft") // draft, open, paid, uncollectible, void
+  dueDate               DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime @default(now())
+
+  billingAccount        BillingAccount @relation(fields: [billingAccountId], references: [id], onDelete: Cascade)
+
+  @@index([billingAccountId])
+}
+
+model Payout {
+  id                    String   @id @default(cuid())
+  billingAccountId      String
+  amount                Float
+  status                String   @default("pending") // pending, processing, completed, failed
+  stripePayout          String?
+  payoutDate            DateTime?
+  createdAt             DateTime @default(now())
+
+  billingAccount        BillingAccount @relation(fields: [billingAccountId], references: [id], onDelete: Cascade)
+
+  @@index([billingAccountId])
+  @@index([status])
+}
+
+// ============ WEBHOOKS & EVENTS ============
+model WebhookEvent {
+  id                    String   @id @default(cuid())
+  merchantId            String
+  eventType             String   // "order.created", "order.fulfilled", "app.uninstalled"
+  shopifyEventId        String
+  payload               String   @db.Json
+  processed             Boolean  @default(false)
+  processedAt           DateTime?
+  attempts              Int      @default(0)
+  lastError             String?
+  createdAt             DateTime @default(now())
+
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([eventType])
+  @@index([processed])
+}
+
+// ============ ADMIN & LOGS ============
+model AdminUser {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  passwordHash          String
+  role                  String   @default("viewer") // viewer, admin, superadmin
+  isActive              Boolean  @default(true)
+  lastLogin             DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([email])
+}
+
+model AuditLog {
+  id                    String   @id @default(cuid())
+  userId                String?
+  action                String
+  resource              String
+  resourceId            String
+  changes               String   @db.Json
+  metadata              String?  @db.Json
+  createdAt             DateTime @default(now())
+
+  @@index([resourceId])
+  @@index([createdAt])
+}
