@@ -30,7 +30,7 @@ Shipping protection platform for Shopify merchants. Enable customers to protect 
 
 ```bash
 # Clone repo
-git clone <repo-url>
+git clone https://github.com/rahmanabdur1/shieldship-app
 cd shieldship-app
 
 # Copy environment
