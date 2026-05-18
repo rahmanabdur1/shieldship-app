@@ -1,4 +1,4 @@
-# ShieldShip - Shipping Protection SaaS
+# ShieldShip-Shipping Protection SaaS
 
 Shipping protection platform for Shopify merchants. Enable customers to protect their orders with one click.
 
